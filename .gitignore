@@ -1,0 +1,8 @@
+node_modules/
+app/
+*.tgz
+*.tar.gz
+.env
+.env.*
+.DS_Store
+
