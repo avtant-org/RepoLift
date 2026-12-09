@@ -38,3 +38,4 @@ jobs:
           EXIT_CODE=$?
           set -e
           test "$EXIT_CODE" -eq 1
+

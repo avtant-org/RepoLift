@@ -31,3 +31,4 @@ Thank you for your interest in contributing to **RepoLift**!
 2. Add or update unit/integration tests under `test/`.
 3. Update `README.md` if configuration or behavior changes.
 4. Ensure `npm test` passes completely before opening a Pull Request.
+

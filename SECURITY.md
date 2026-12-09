@@ -19,3 +19,4 @@ Please include:
 - A clear description of the vulnerability and its potential impact.
 - Minimal reproduction steps or proof-of-concept.
 - Affected Node.js version and environment details.
+

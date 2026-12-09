@@ -19,3 +19,4 @@ All notable changes to **RepoLift** are documented in this file.
 
 ### Added
 - Initial release of RepoLift universal private GitHub repository deployment loader (`config`, `github`, `downloader`, `extractor`, `validator`, `builder`, `deploy.js`, and 33 automated tests).
+
