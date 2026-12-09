@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,8 +99,15 @@ export async function deploy({
   }
 }
 
-const isMainModule =
-  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+let isMainModule = false;
+if (process.argv[1]) {
+  try {
+    isMainModule =
+      fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    isMainModule = path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+}
 
 if (isMainModule) {
   deploy().catch((err) => {

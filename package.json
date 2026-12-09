@@ -1,9 +1,12 @@
 {
   "name": "repolift",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Universal private GitHub repository deployment loader for hosting platforms",
   "type": "module",
   "main": "deploy.js",
+  "bin": {
+    "repolift": "./deploy.js"
+  },
   "scripts": {
     "deploy": "node deploy.js",
     "test": "node --test test/*.test.js"
@@ -26,9 +29,6 @@
   "bugs": {
     "url": "https://github.com/avtant-org/RepoLift/issues"
   },
-  "license": "MIT",
-  "dependencies": {
-    "tar": "^7.5.24"
-  }
+  "license": "MIT"
 }
 

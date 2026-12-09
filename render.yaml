@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: repolift-app
+    runtime: node
+    plan: free
+    buildCommand: node deploy.js
+    startCommand: cd app && npm start
+    envVars:
+      - key: SOURCE_URL
+        sync: false
+      - key: SOURCE_TOKEN
+        sync: false
+      - key: SOURCE_REF
+        value: main
+      - key: BUILD_COMMAND
+        value: npm ci && npm run build
+      - key: SOURCE_SUBDIRECTORY
+        value: ""
+      - key: APP_DIRECTORY
+        value: app

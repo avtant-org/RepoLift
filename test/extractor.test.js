@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { extractArchive } from '../lib/extractor.js';
 
-function createTarHeader(name, size, typeflag, linkname = '') {
+function createTarHeader(name, size, typeflag, linkname = '', prefix = '') {
   const buf = Buffer.alloc(512);
   buf.write(name, 0, 100, 'utf8');
   buf.write(typeflag === '5' ? '0000755\0' : '0000644\0', 100, 8, 'ascii');
@@ -21,6 +21,9 @@ function createTarHeader(name, size, typeflag, linkname = '') {
   }
   buf.write('ustar\0', 257, 6, 'ascii');
   buf.write('00', 263, 2, 'ascii');
+  if (prefix) {
+    buf.write(prefix, 345, 155, 'utf8');
+  }
 
   let checksum = 0;
   for (let i = 0; i < 512; i += 1) {
@@ -30,11 +33,26 @@ function createTarHeader(name, size, typeflag, linkname = '') {
   return buf;
 }
 
+function buildPaxRecord(key, value) {
+  const body = `${key}=${value}\n`;
+  let len = Buffer.byteLength(body) + 2;
+  while (true) {
+    const line = `${len} ${body}`;
+    const byteLen = Buffer.byteLength(line);
+    if (byteLen === len) {
+      return line;
+    }
+    len = byteLen;
+  }
+}
+
 function buildTarGz(entries) {
   const chunks = [];
   for (const entry of entries) {
-    const content = entry.content ? Buffer.from(entry.content) : Buffer.alloc(0);
-    chunks.push(createTarHeader(entry.name, content.length, entry.typeflag, entry.linkname));
+    const content = entry.content !== undefined ? Buffer.from(entry.content) : Buffer.alloc(0);
+    chunks.push(
+      createTarHeader(entry.name, content.length, entry.typeflag, entry.linkname, entry.prefix)
+    );
     if (content.length > 0) {
       chunks.push(content);
       const remainder = content.length % 512;
@@ -200,6 +218,71 @@ describe('extractor', () => {
           destinationDir: appDir,
         }),
       /Corrupt or invalid/
+    );
+
+    const badTarPath = path.join(base, 'bad-checksum.tar.gz');
+    await fs.promises.writeFile(badTarPath, zlib.gzipSync(Buffer.alloc(512, 0x41)));
+    await assert.rejects(
+      () =>
+        extractArchive({
+          archivePath: badTarPath,
+          destinationDir: appDir,
+        }),
+      /Corrupt or invalid tar archive/
+    );
+  });
+
+  it('supports PAX extended headers, ustar prefix, GNU LongLink, and zero-byte files', async () => {
+    const base = await makeTempDir();
+    const archivePath = path.join(base, 'extended.tar.gz');
+    const appDir = path.join(base, 'app');
+
+    const longRelPath =
+      'acme-app-sha/very/deeply/nested/directory/structure/with/over/one/hundred/characters/in/total/long-file-name.txt';
+    const gnuLongPath =
+      'acme-app-sha/gnu/long/path/' + 'segment/'.repeat(12) + 'gnu-file.txt';
+
+    const tgz = buildTarGz([
+      { name: 'acme-app-sha/', typeflag: '5' },
+      { name: 'acme-app-sha/.gitkeep', typeflag: '0', content: '' },
+      { name: 'prefixed.txt', prefix: 'acme-app-sha/sub', typeflag: '0', content: 'from-prefix' },
+      {
+        name: 'PaxHeader/long',
+        typeflag: 'x',
+        content: buildPaxRecord('path', longRelPath),
+      },
+      { name: 'truncated-name', typeflag: '0', content: 'from-pax' },
+      { name: '././@LongLink', typeflag: 'L', content: `${gnuLongPath}\0` },
+      { name: 'truncated-gnu', typeflag: '0', content: 'from-gnu' },
+    ]);
+    await fs.promises.writeFile(archivePath, tgz);
+
+    await extractArchive({
+      archivePath,
+      destinationDir: appDir,
+    });
+
+    assert.equal(await fs.promises.readFile(path.join(appDir, '.gitkeep'), 'utf8'), '');
+    assert.equal(
+      await fs.promises.readFile(path.join(appDir, 'sub', 'prefixed.txt'), 'utf8'),
+      'from-prefix'
+    );
+    assert.equal(
+      await fs.promises.readFile(
+        path.join(
+          appDir,
+          'very/deeply/nested/directory/structure/with/over/one/hundred/characters/in/total/long-file-name.txt'
+        ),
+        'utf8'
+      ),
+      'from-pax'
+    );
+    assert.equal(
+      await fs.promises.readFile(
+        path.join(appDir, 'gnu/long/path/' + 'segment/'.repeat(12) + 'gnu-file.txt'),
+        'utf8'
+      ),
+      'from-gnu'
     );
   });
 });
